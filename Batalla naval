@@ -1,0 +1,62 @@
+#para poder usar la libreria pygame se va a usar ayuda de inteligencia artificial 
+import pygame #para crear la ventana, los graficos y el juego
+import csv# para leer el archivo con el tablero 
+import math#para hacer operaciones matematicas
+import time#para poder poner pausas o tiempos de espera 
+import sys# para poder cerrar el programa 
+import os# Para trabajar con rutas y archivos del sistema 
+
+#Esto es para las dimennciones y colores que va a tenre el juego. 
+FILAS = 10 # numero de filas del tablero
+COLUMNAS = 10      # numero de columnas del tablero
+TAM_CELDA = 54     # tamano en pixeles de cada celda
+MARGEN_TOP   = 160#Distancia desde arriba de la ventana hasta donde inicia el tablero 
+MARGEN_LEFT  = 60#distancia desde la izquierda hasta donde inicia el tablero 
+PANEL_ANCHO  = 260# va a haber un panel donde salga informacion(Barcos derrivados,tiros, etc..) y este es el ancho 
+INTENTOS_MAX = 30# Cuantos tiros tiene el jugador para derrivar los barcos 
+
+
+ANCHO  = MARGEN_LEFT + COLUMNAS * TAM_CELDA + PANEL_ANCHO + 60 #ancho total de la ventana del juego
+ALTO   = MARGEN_TOP  + FILAS   * TAM_CELDA  + 60
+
+#En esta parte se definen los colores. 
+AZUL_OSCURO  = (15,  30,  70)
+AZUL_MAR     = (20,  60, 120)
+AZUL_CELDA   = (30,  80, 150)
+AZUL_HOVER   = (50, 120, 200)
+BLANCO       = (255, 255, 255)
+GRIS_CLARO   = (200, 210, 230)
+GRIS_LINEA   = (60,  90, 140)
+ROJO         = (220,  40,  40)
+ROJO_CLARO   = (255, 100, 100)
+NARANJA      = (255, 140,   0)
+AMARILLO     = (255, 220,  60)
+VERDE        = ( 50, 200,  80)
+NEGRO        = (  0,   0,   0)
+PANEL_BG     = ( 10,  20,  50)
+LETRAS_COL   = ['A','B','C','D','E','F','G','H','I','J']#Estas son las letras para las columnas del tablero del juego
+
+
+def cargar_tablero(ruta):
+    tablero = [] #Lista donde guardamos el archivo 
+    try:
+        with open(r"C:\Users\ANGEL\Desktop\programacion\tablero.csv", newline='') as f:#abrir el tablero 
+            lector = csv.reader(f)# leer las filas del tablero 
+            for fila in lector:#para cada fila del tablero convierte dato por dato a entero y lo guarda 
+                tablero.append([int(x) for x in fila])
+        if len(tablero) == FILAS and all(len(f) == COLUMNAS for f in tablero):#Verifica que las filas y columnas sean correctas 
+            return tablero
+    except Exception:
+        pass
+    return [fila[:] for fila in TABLERO_DEFAULT]#Si hay errrores puede usar un tablero por default dentro del mismo codigo 
+
+
+def contar_barcos(tablero):#Contar cuantos barcos hay en el tablero 
+    return sum(tablero[r][c] for r in range(FILAS) for c in range(COLUMNAS))#suma todas los barcos que son los todos los 1 que hay en el tablero 
+
+
+def celda_a_pixel(fila, col):#Funcion para combertir las filas y columnas en cordenadas 
+   
+    x = MARGEN_LEFT + col * TAM_CELDA + TAM_CELDA // 2
+    y = MARGEN_TOP  + fila * TAM_CELDA + TAM_CELDA // 2
+    return x, y
