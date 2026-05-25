@@ -1,4 +1,5 @@
-#para poder usar la libreria pygame se va a usar ayuda de inteligencia artificial 
+#Se hizo la lectura del cvs
+#para poder usar la libreria pygame se uso ayuda de inteligencia artificial 
 import pygame #para crear la ventana, los graficos y el juego
 import csv# para leer el archivo con el tablero 
 import math#para hacer operaciones matematicas
@@ -10,33 +11,34 @@ import os# Para trabajar con rutas y archivos del sistema
 FILAS = 10 # numero de filas del tablero
 COLUMNAS = 10      # numero de columnas del tablero
 TAM_CELDA = 54     # tamano en pixeles de cada celda
-MARGEN_TOP   = 160#Distancia desde arriba de la ventana hasta donde inicia el tablero 
-MARGEN_LEFT  = 60#distancia desde la izquierda hasta donde inicia el tablero 
-PANEL_ANCHO  = 260# va a haber un panel donde salga informacion(Barcos derrivados,tiros, etc..) y este es el ancho 
-INTENTOS_MAX = 30# Cuantos tiros tiene el jugador para derrivar los barcos 
+MARGEN_TOP   = 140 #Distancia desde arriba de la ventana hasta donde inicia el tablero 
+MARGEN_LEFT  = 60  #distancia desde la izquierda hasta donde inicia el tablero 
+PANEL_ANCHO  = 230 # va a haber un panel donde salga informacion(Barcos derrivados,tiros, etc..) y este es el ancho 
+INTENTOS_MAX = 30  # Cuantos tiros tiene el jugador para derrivar los barcos 
 
-
-ANCHO  = MARGEN_LEFT + COLUMNAS * TAM_CELDA + PANEL_ANCHO + 60 #ancho total de la ventana del juego
+# se calcula el ancho y alto total de la ventana usando los margenes y el tamano de las celdas
+ANCHO  = MARGEN_LEFT + COLUMNAS * TAM_CELDA + PANEL_ANCHO + 60
 ALTO   = MARGEN_TOP  + FILAS   * TAM_CELDA  + 60
 
 #En esta parte se definen los colores. 
-AZUL_OSCURO  = (15,  30,  70)
-AZUL_MAR     = (20,  60, 120)
-AZUL_CELDA   = (30,  80, 150)
-AZUL_HOVER   = (50, 120, 200)
+AZUL_OSCURO  = (12,  25,  60)
+AZUL_MAR     = (18,  55, 110)
+AZUL_CELDA   = (28,  75, 140)
+AZUL_HOVER   = (45, 110, 185)
 BLANCO       = (255, 255, 255)
-GRIS_CLARO   = (200, 210, 230)
-GRIS_LINEA   = (60,  90, 140)
-ROJO         = (220,  40,  40)
-ROJO_CLARO   = (255, 100, 100)
-NARANJA      = (255, 140,   0)
-AMARILLO     = (255, 220,  60)
-VERDE        = ( 50, 200,  80)
+GRIS_CLARO   = (190, 205, 225)
+GRIS_LINEA   = (55,  85, 130)
+ROJO         = (210,  35,  35)
+ROJO_CLARO   = (245,  90,  90)
+NARANJA      = (245, 130,   0)
+AMARILLO     = (250, 210,  50)
+VERDE        = ( 45, 190,  75)
 NEGRO        = (  0,   0,   0)
-PANEL_BG     = ( 10,  20,  50)
-LETRAS_COL   = ['A','B','C','D','E','F','G','H','I','J']#Estas son las letras para las columnas del tablero del juego
+PANEL_BG     = (  8,  18,  45)
+LETRAS_COL   = ['A','B','C','D','E','F','G','H','I','J'] #Estas son las letras para las columnas del tablero del juego
 
 
+# esta funcion carga el tablero desde el archivo csv que esta en la ruta indicada
 def cargar_tablero(ruta):
     tablero = [] #Lista donde guardamos el archivo 
     try:
@@ -48,15 +50,346 @@ def cargar_tablero(ruta):
             return tablero
     except Exception:
         pass
-    return [fila[:] for fila in TABLERO_DEFAULT]#Si hay errrores puede usar un tablero por default dentro del mismo codigo 
+    return [fila[:] for fila in TABLERO_DEFAULT]#
 
 
-def contar_barcos(tablero):#Contar cuantos barcos hay en el tablero 
-    return sum(tablero[r][c] for r in range(FILAS) for c in range(COLUMNAS))#suma todas los barcos que son los todos los 1 que hay en el tablero 
+# esta funcion cuenta cuantas celdas del tablero tienen un barco, es decir cuantas celdas valen 1
+def contar_barcos(tablero):
+    return sum(tablero[r][c] for r in range(FILAS) for c in range(COLUMNAS))
 
 
-def celda_a_pixel(fila, col):#Funcion para combertir las filas y columnas en cordenadas 
-   
+# esta funcion convierte la posicion de una celda del tablero a coordenadas de pixeles en la ventana
+def celda_a_pixel(fila, col):
     x = MARGEN_LEFT + col * TAM_CELDA + TAM_CELDA // 2
     y = MARGEN_TOP  + fila * TAM_CELDA + TAM_CELDA // 2
     return x, y
+
+
+# esta funcion convierte las coordenadas del mouse a la fila y columna del tablero, si no esta dentro regresa None
+def pixel_a_celda(px, py):
+    col  = (px - MARGEN_LEFT) // TAM_CELDA
+    fila = (py - MARGEN_TOP)  // TAM_CELDA
+    if 0 <= fila < FILAS and 0 <= col < COLUMNAS:
+        return fila, col
+    return None
+
+
+# esta funcion dibuja el fondo de la ventana con un color base y un degradado sutil de arriba a abajo
+def dibujar_fondo(surface):
+    surface.fill(AZUL_OSCURO)
+    # se hace un degradado linea por linea para darle profundidad al fondo
+    for y in range(ALTO):
+        alpha = int(30 * y / ALTO)
+        pygame.draw.line(surface, (0, alpha, alpha * 2), (0, y), (ANCHO, y))
+
+
+# esta funcion dibuja la cuadricula del tablero con las letras de columnas y numeros de filas
+# tambien colorea cada celda segun su estado: desconocida, agua o impacto
+def dibujar_tablero(surface, visibles, hover, font_sm):
+    # se dibujan las letras de las columnas en la parte de arriba del tablero
+    for c, letra in enumerate(LETRAS_COL):
+        x = MARGEN_LEFT + c * TAM_CELDA + TAM_CELDA // 2
+        txt = font_sm.render(letra, True, GRIS_CLARO)
+        surface.blit(txt, txt.get_rect(center=(x, MARGEN_TOP - 18)))
+
+    # se dibujan los numeros de las filas en el lado izquierdo del tablero
+    for r in range(FILAS):
+        y = MARGEN_TOP + r * TAM_CELDA + TAM_CELDA // 2
+        txt = font_sm.render(str(r + 1), True, GRIS_CLARO)
+        surface.blit(txt, txt.get_rect(center=(MARGEN_LEFT - 22, y)))
+
+    # se recorre cada celda del tablero y se dibuja segun su estado actual
+    for r in range(FILAS):
+        for c in range(COLUMNAS):
+            rect = pygame.Rect(
+                MARGEN_LEFT + c * TAM_CELDA,
+                MARGEN_TOP  + r * TAM_CELDA,
+                TAM_CELDA - 1,
+                TAM_CELDA - 1
+            )
+            estado = visibles[r][c]
+
+            if estado == 0:   # si la celda no ha sido disparada se dibuja azul y cambia si el mouse esta encima
+                color = AZUL_HOVER if hover == (r, c) else AZUL_CELDA
+                pygame.draw.rect(surface, color, rect, border_radius=4)
+                pygame.draw.rect(surface, GRIS_LINEA, rect, 1, border_radius=4)
+
+            elif estado == 'A':  # si fue agua se dibuja con un circulo que simula una onda de agua
+                pygame.draw.rect(surface, (20, 50, 100), rect, border_radius=4)
+                pygame.draw.rect(surface, GRIS_LINEA, rect, 1, border_radius=4)
+                cx, cy = rect.centerx, rect.centery
+                pygame.draw.circle(surface, (40, 90, 160), (cx, cy), 14)
+                pygame.draw.circle(surface, (80, 150, 220), (cx, cy), 8)
+
+            elif estado == 'X':  # si fue impacto se dibuja con una cruz roja y un circulo naranja
+                pygame.draw.rect(surface, (60, 15, 15), rect, border_radius=4)
+                pygame.draw.rect(surface, ROJO, rect, 1, border_radius=4)
+                cx, cy = rect.centerx, rect.centery
+                pygame.draw.line(surface, ROJO,      (cx-12, cy-12), (cx+12, cy+12), 3)
+                pygame.draw.line(surface, ROJO,      (cx+12, cy-12), (cx-12, cy+12), 3)
+                pygame.draw.circle(surface, NARANJA, (cx, cy), 6)
+
+
+# esta funcion dibuja el panel lateral con la informacion del juego como barcos restantes, derribados e intentos
+def dibujar_panel(surface, barcos_tot, derribados, intentos, font, font_sm, font_xs):
+    # se calcula la posicion del panel al lado derecho del tablero
+    px = MARGEN_LEFT + COLUMNAS * TAM_CELDA + 30
+    py = MARGEN_TOP
+
+    # se dibuja el fondo y el borde del panel lateral
+    panel_rect = pygame.Rect(px - 10, py - 20, PANEL_ANCHO, FILAS * TAM_CELDA + 40)
+    pygame.draw.rect(surface, PANEL_BG, panel_rect, border_radius=8)
+    pygame.draw.rect(surface, AZUL_MAR, panel_rect, 1, border_radius=8)
+
+    # estas son funciones internas para poner texto en el panel sin repetir el codigo de blit
+    def label(texto, y, color=GRIS_CLARO, f=None):
+        f = f or font_sm
+        t = f.render(texto, True, color)
+        surface.blit(t, (px, py + y))
+
+    def valor(texto, y, color=BLANCO, f=None):
+        f = f or font
+        t = f.render(texto, True, color)
+        surface.blit(t, t.get_rect(centerx=px + PANEL_ANCHO // 2 - 10, top=py + y))
+
+    # se pone el titulo del panel
+    label("BATALLA NAVAL", -8, BLANCO, font)
+
+    # se calcula cuantos barcos quedan y se muestran en el panel
+    restantes = barcos_tot - derribados
+    label("Restantes", 48, GRIS_CLARO, font_xs)
+    valor(str(restantes), 62, VERDE if restantes > 0 else ROJO)
+
+    # se muestran los barcos que ya fueron derribados
+    label("Derribados", 112, GRIS_CLARO, font_xs)
+    valor(str(derribados), 126, ROJO_CLARO)
+
+    # se calcula cuantos intentos quedan y se elige el color segun que tan pocos quedan
+    intentos_rest = INTENTOS_MAX - intentos
+    color_int = VERDE if intentos_rest > 10 else (NARANJA if intentos_rest > 5 else ROJO)
+    label("Intentos", 176, GRIS_CLARO, font_xs)
+    valor(str(intentos_rest), 190, color_int)
+
+    # se dibuja una barra que muestra visualmente cuantos intentos quedan
+    bar_w = PANEL_ANCHO - 30
+    bar_x = px + 5
+    bar_y = py + 222
+    pygame.draw.rect(surface, (35, 35, 70), (bar_x, bar_y, bar_w, 8), border_radius=4)
+    fill = int(bar_w * intentos_rest / INTENTOS_MAX)
+    pygame.draw.rect(surface, color_int, (bar_x, bar_y, fill, 8), border_radius=4)
+
+    # se pone una instruccion pequena al final del panel para que el jugador sepa como disparar
+    label("Clic en una celda para disparar", 250, GRIS_CLARO, font_xs)
+
+
+# esta funcion anima el misil desde la parte superior de la pantalla hasta la celda seleccionada
+def animar_misil(surface, inicio, fin, clock, fondo_fn, tablero_fn, panel_fn):
+    x1, y1 = inicio
+    x2, y2 = fin
+    pasos = 35
+    # se hace la animacion cuadro por cuadro usando interpolacion cuadratica para que sea mas suave
+    for i in range(pasos + 1):
+        t  = i / pasos
+        t2 = t * t  # se aplica ease-in para que el misil acelere al final
+        x  = int(x1 + (x2 - x1) * t2)
+        y  = int(y1 + (y2 - y1) * t2)
+
+        # se redibujan el fondo el tablero y el panel en cada cuadro de la animacion
+        fondo_fn()
+        tablero_fn()
+        panel_fn()
+
+        # se dibuja la estela del misil como circulos que van desapareciendo detras de el
+        for k in range(6):
+            kt  = max(0, t - k * 0.03)
+            kx  = int(x1 + (x2 - x1) * (kt * kt))
+            ky  = int(y1 + (y2 - y1) * (kt * kt))
+            r_  = max(1, 7 - k * 1)
+            color_estela = (255, 200 - k * 20, 50)
+            pygame.draw.circle(surface, color_estela, (kx, ky), r_)
+
+        # se dibuja el misil como un circulo amarillo con un punto blanco en el centro
+        pygame.draw.circle(surface, AMARILLO, (x, y), 9)
+        pygame.draw.circle(surface, BLANCO,   (x, y), 4)
+
+        pygame.display.flip()
+        clock.tick(60)
+
+
+# esta funcion anima una explosion en la celda donde el misil hizo impacto en un barco
+def animar_explosion(surface, cx, cy, clock, fondo_fn, tablero_fn, panel_fn):
+    # se hace la explosion creciendo el radio del circulo cuadro por cuadro
+    for frame in range(20):
+        fondo_fn()
+        tablero_fn()
+        panel_fn()
+        r     = int(4 + frame * 2.2)
+        color = (255, max(0, 200 - frame * 10), 0)
+        pygame.draw.circle(surface, color, (cx, cy), r)
+        if frame > 5:
+            pygame.draw.circle(surface, AMARILLO, (cx, cy), r // 2)
+        pygame.display.flip()
+        clock.tick(60)
+
+
+# esta funcion anima un splash de agua cuando el misil cae en una celda que no tiene barco
+def animar_agua(surface, cx, cy, clock, fondo_fn, tablero_fn, panel_fn):
+    # se dibujan circulos concentricos que crecen para simular el splash del agua
+    for frame in range(15):
+        fondo_fn()
+        tablero_fn()
+        panel_fn()
+        r     = int(3 + frame * 2)
+        color = (80, 160 + frame * 4, 220)
+        pygame.draw.circle(surface, color, (cx, cy), r, 2)
+        pygame.display.flip()
+        clock.tick(60)
+
+
+# esta funcion muestra la pantalla de fin de juego con un mensaje de victoria o derrota
+def pantalla_fin(surface, font, font_sm, victoria, clock):
+    # se pone una capa semitransparente oscura encima de todo para resaltar el mensaje
+    overlay = pygame.Surface((ANCHO, ALTO), pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 180))
+    surface.blit(overlay, (0, 0))
+
+    # se elige el mensaje y el color segun si el jugador gano o perdio
+    msg   = "VICTORIA!" if victoria else "DERROTA!"
+    color = VERDE       if victoria else ROJO
+    sub   = "Hundiste todos los barcos!" if victoria else "Te quedaste sin intentos."
+
+    # se dibujan los tres textos centrados en la pantalla
+    t1 = font.render(msg, True, color)
+    t2 = font_sm.render(sub, True, BLANCO)
+    t3 = font_sm.render("Cierra la ventana para salir.", True, GRIS_CLARO)
+
+    surface.blit(t1, t1.get_rect(center=(ANCHO // 2, ALTO // 2 - 50)))
+    surface.blit(t2, t2.get_rect(center=(ANCHO // 2, ALTO // 2 + 10)))
+    surface.blit(t3, t3.get_rect(center=(ANCHO // 2, ALTO // 2 + 55)))
+    pygame.display.flip()
+
+    # se espera a que el jugador cierre la ventana para salir del juego
+    esperando = True
+    while esperando:
+        for ev in pygame.event.get():
+            if ev.type == pygame.QUIT:
+                esperando = False
+
+
+# esta es la funcion principal que inicia y corre todo el juego
+def main():
+    # se inicializa pygame y se crea la ventana con el tamano calculado
+    pygame.init()
+    surface = pygame.display.set_mode((ANCHO, ALTO))
+    pygame.display.set_caption("Batalla Naval")
+    clock = pygame.time.Clock()
+
+    # se crean tres fuentes de distintos tamanos para el titulo, el panel y los textos pequenos
+    font    = pygame.font.SysFont("Arial", 22, bold=True)
+    font_sm = pygame.font.SysFont("Arial", 16)
+    font_xs = pygame.font.SysFont("Arial", 12)
+
+    # se carga el tablero desde el archivo csv que esta en la misma carpeta del script
+    ruta_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tablero.csv")
+    tablero  = cargar_tablero(ruta_csv)
+
+    # se cuentan los barcos totales y se inicializan los contadores del juego
+    barcos_total = contar_barcos(tablero)
+    derribados   = 0
+    intentos     = 0
+
+    # el estado visible guarda lo que el jugador ya conoce: 0 es desconocido, A es agua, X es impacto
+    visibles = [[0] * COLUMNAS for _ in range(FILAS)]
+
+    # estas variables controlan si hay una animacion en curso y donde esta el mouse
+    animando = False
+    hover    = None
+    jugando  = True
+
+    # esta funcion interna dibuja todos los elementos de la pantalla en cada cuadro
+    def dibujar_todo(hov=None):
+        dibujar_fondo(surface)
+        dibujar_tablero(surface, visibles, hov, font_sm)
+        dibujar_panel(surface, barcos_total, derribados, intentos, font, font_sm, font_xs)
+        # se dibuja el titulo centrado arriba del tablero
+        titulo = font.render("BATALLA NAVAL", True, BLANCO)
+        surface.blit(titulo, titulo.get_rect(center=(MARGEN_LEFT + COLUMNAS * TAM_CELDA // 2, 38)))
+        subtit = font_xs.render("Clic en el tablero para disparar", True, GRIS_CLARO)
+        surface.blit(subtit, subtit.get_rect(center=(MARGEN_LEFT + COLUMNAS * TAM_CELDA // 2, 62)))
+
+    # este es el bucle principal del juego que se repite hasta que el jugador cierre la ventana
+    while jugando:
+        for evento in pygame.event.get():
+            # si el jugador cierra la ventana se termina el juego
+            if evento.type == pygame.QUIT:
+                jugando = False
+
+            if not animando:
+                # se detecta cuando el mouse se mueve para resaltar la celda bajo el cursor
+                if evento.type == pygame.MOUSEMOTION:
+                    cel   = pixel_a_celda(*evento.pos)
+                    hover = cel if (cel and visibles[cel[0]][cel[1]] == 0) else None
+
+                # se detecta cuando el jugador hace clic izquierdo para disparar a una celda
+                if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                    cel = pixel_a_celda(*evento.pos)
+                    if cel:
+                        fila, col = cel
+                        # solo se puede disparar a celdas que aun no han sido reveladas
+                        if visibles[fila][col] == 0:
+                            animando  = True
+                            hover     = None
+                            intentos += 1
+
+                            # se calcula el centro de la celda y el punto de inicio del misil
+                            cx, cy = celda_a_pixel(fila, col)
+                            inicio = (cx, MARGEN_TOP - 40)
+                            fin    = (cx, cy)
+
+                            # se crean funciones locales para que la animacion pueda redibujar la pantalla
+                            def fb(): dibujar_fondo(surface)
+                            def ft(): dibujar_tablero(surface, visibles, None, font_sm)
+                            def fp(): dibujar_panel(surface, barcos_total, derribados, intentos, font, font_sm, font_xs)
+
+                            # se anima el misil desde arriba hasta la celda seleccionada
+                            animar_misil(surface, inicio, fin, clock, fb, ft, fp)
+
+                            # se revisa si la celda tiene un barco y se actualiza el estado visible
+                            if tablero[fila][col] == 1:
+                                visibles[fila][col] = 'X'
+                                derribados += 1
+                                animar_explosion(surface, cx, cy, clock, fb, ft, fp)
+                            else:
+                                visibles[fila][col] = 'A'
+                                animar_agua(surface, cx, cy, clock, fb, ft, fp)
+
+                            animando = False
+
+                            # se verifica si el jugador gano al derribar todos los barcos
+                            if derribados == barcos_total:
+                                dibujar_todo()
+                                pygame.display.flip()
+                                time.sleep(0.5)
+                                pantalla_fin(surface, font, font_sm, True, clock)
+                                jugando = False
+                            # se verifica si el jugador perdio al quedarse sin intentos
+                            elif intentos >= INTENTOS_MAX:
+                                dibujar_todo()
+                                pygame.display.flip()
+                                time.sleep(0.5)
+                                pantalla_fin(surface, font, font_sm, False, clock)
+                                jugando = False
+
+        # se dibuja todo en cada cuadro del juego y se actualiza la pantalla
+        dibujar_todo(hover)
+        pygame.display.flip()
+        clock.tick(60)
+
+    # se cierra pygame y se termina el programa cuando el juego termina
+    pygame.quit()
+    sys.exit()
+
+
+# se llama a la funcion principal solo si se ejecuta este archivo directamente
+if __name__ == "__main__":
+    main()
